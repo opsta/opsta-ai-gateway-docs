@@ -61,9 +61,27 @@ See [Reuse existing operators](/operate/byo-operators).
 | `postgres.instances` | Cluster size (`null` = derive from HA) | `null` |
 | `postgres.database` / `.owner` | Database name / owner role | `opsta` / `opsta` |
 | `postgres.storageSize` | PVC size | `5Gi` |
-| `postgres.backup.enabled` | Scheduled backups | `false` |
+| `postgres.backup.enabled` | Per-cluster backup to a bucket **you** provide (BYO object store) | `false` |
 | `postgres.backup.method` | `objectStore` or `volumeSnapshot` | `objectStore` |
 | `postgres.backup.objectStore.destinationPath` / `.endpointURL` | Backup target | `""` |
+
+## backup (self-hosted backup & DR)
+
+The turnkey, **self-hosted** two-layer backup: an in-cluster SeaweedFS S3 store, PostgreSQL
+point-in-time recovery (CloudNativePG + Barman), and Kubernetes-resource backups (Velero) with an
+SSO'd web UI. Distinct from `postgres.backup.*` above, which points a single database at a bucket you
+already run. See [Backup & disaster recovery](/operate/backup-and-dr) for the full guide.
+
+| Key | Purpose | Default |
+|---|---|---|
+| `backup.enabled` | Deploy the self-hosted backup stack (SeaweedFS + CNPG PITR + Velero) | `false` |
+| `backup.seaweedfs.storage` | Object-store PVC — holds **all** retained backup data; size for the retention window | `20Gi` |
+| `backup.cnpgBucket` | Bucket for PostgreSQL PITR (both databases share it) | `cnpg-backups` |
+| `backup.cnpgRetention` | Recovery window kept for base backups + WAL (`XXu`, `u` ∈ `d`/`w`/`m`) | `30d` |
+| `backup.cnpgSchedule` | Base-backup cadence (6-field cron); WAL archives continuously | `0 0 */12 * * *` |
+| `backup.veleroBucket` | Bucket for Kubernetes-resource backups | `velero-backups` |
+| `backup.veleroNamespace` | Namespace for Velero + the Velero UI | `velero` |
+| `backup.s3EndpointURL` | In-cluster SeaweedFS S3 endpoint | `http://seaweedfs-s3.higress-system:8333` |
 
 ## redis
 
