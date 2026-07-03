@@ -10,7 +10,10 @@ Platform engineers deploying and operating the gateway. If you only want to _use
 
 ## Kubernetes
 
-- **Kubernetes ≥ 1.28** — the platform installs Gateway API CRDs and requires a recent control plane.
+- **Any conformant Kubernetes distribution ≥ 1.28.** The platform is distro-agnostic — it runs on any
+  CNCF-conformant cluster: on-prem (RKE2/Rancher, OpenShift, VMware Tanzu, k3s), managed (GKE, AKS, EKS,
+  OKE, CCE), or local (k3d/kind). Only the cluster *provisioning* is platform-specific; the install steps on
+  this page are identical everywhere. (The platform installs Gateway API CRDs and needs a recent control plane.)
 - **Gateway API v1.4.x** — provides the `v1` and `v1alpha2` route types the gateway needs. The chart can install
   these for you, or reuse what's already on the cluster.
 - A working **default StorageClass** (or set `global.storageClass`) — PostgreSQL, Redis, and the observability

@@ -17,15 +17,19 @@ releases are applied and reconciled, not in what runs:
 - **Helmfile (default, recommended).** The tested production path documented on this page: one chart, one
   values file, `helmfile sync`. This is what [Requirements](/operate/requirements),
   [Production deployment (HA)](/operate/deploy/ha), and the deployment runbook target.
-- **ArgoCD GitOps (alternative).** A continuously-reconciled, drift-correcting, audited deploy via an ArgoCD
+- **ArgoCD GitOps (production).** A continuously-reconciled, drift-correcting, audited deploy via an ArgoCD
   **app-of-apps**, with secrets sourced from **Vault → External Secrets Operator** (kept out of git
-  entirely). It is currently **validated for dev / single-node (k3d)**; production-grade GitOps — HA Vault,
-  a customer Git repo + TLS, CI-driven promotion, and multi-cluster topologies — is on the roadmap.
+  entirely) and the **released OCI chart** pinned per environment. Each environment gets its own GitOps
+  repo — scaffold one with the **`customer:init` generator** (it writes the app-of-apps, the OCI-chart
+  pin, vendored CRDs, and per-environment values). Identity is **declarative and reproducible** (see
+  below): a rebuilt cluster comes back with the same admin + SSO, no out-of-band step. HA Vault and
+  CI-driven multi-cluster promotion continue to harden on the roadmap; the single-cluster production path
+  is what runs Opsta's own gateway.
 
 ::: tip Which to use
-For production installs today, use **helmfile** (the rest of this page). GitOps is a good fit when you want
-drift detection and an audit trail and are comfortable on the dev-validated path; track the roadmap for the
-production-hardened GitOps mode.
+Both are production paths. Use **helmfile** for a straightforward `helm/helmfile sync` install; use **GitOps**
+when you want continuous drift-correction, an audit trail, and secrets that never touch git. They deploy the
+same chart and share the same declarative identity model.
 :::
 
 ## Deployment topology
@@ -59,11 +63,12 @@ flowchart TB
 
 ## 1. Add the chart repository
 
-The chart is published as an OCI artifact. Authenticate to the registry if required, then you can install
-directly from the OCI reference.
+The chart is published as an OCI artifact at `oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway`.
+The chart **and all product images are public** — no registry login is required to pull them. (For an
+air-gapped install you mirror them into your own registry instead; see [Air-gapped install](/operate/air-gap).)
 
 ```bash
-helm registry login ghcr.io   # if your registry requires auth
+helm registry login ghcr.io   # only if you mirrored the chart into a private registry
 ```
 
 ## 2. Write your values file
@@ -85,18 +90,28 @@ tls:
       provider: cloudflare
       dnsZone: example.com
 
-sso:
-  mode: google                   # google | mock (mock is dev/test only)
-  emailDomain: example.com
+# Identity — declarative and create-once, then console-authoritative (v1.26.0). The initial admin and
+# SSO are seeded from config on the first deploy; afterward you manage them in the console and re-deploys
+# never clobber your changes. A rebuilt cluster comes back with the same identity — no out-of-band script.
+keycloak:
+  platformAdmin:
+    enabled: true
+    username: admin@example.com    # the first person who can sign in. Created once into the admin group;
+                                    # change the password in-console later — re-deploys never reset it.
+  bootstrapIdp:                     # optional SSO. You can also add/change providers in-console; those persist.
+    enabled: true
+    providerId: google             # google | oidc
+    clientId: "<your-oauth-client-id>"
+    hostedDomain: example.com       # optional: restrict Google logins to your workspace domain
 
 controlPlane:
   enabled: true
-  bootstrapAdmin:
-    enabled: true
-    email: admin@example.com     # the first person who can sign in and configure everything
 postgres:
   enabled: true                  # control plane needs its database
 ```
+
+The initial admin password and the SSO client secret are **secrets** — put them in your separate secrets file
+(`keycloak.platformAdminPassword`, `keycloak.bootstrapIdpClientSecret`), never in `values.yaml`.
 
 Secrets (provider keys, OIDC client secret, database passwords) live in a **separate, git-ignored** values file
 or in pre-existing Kubernetes Secrets — never in the file you commit. See
@@ -110,7 +125,8 @@ existing Secrets managed by Vault/sealed-secrets. Do not put credentials in your
 ## 3. Install
 
 ```bash
-helm install opsta-ai-gateway oci://ghcr.io/opsta/charts/opsta-ai-gateway \
+helm install opsta-ai-gateway oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway \
+  --version 1.26.0 \
   --namespace opsta-ai-gateway --create-namespace \
   -f values.yaml -f secrets-values.yaml
 ```
@@ -143,7 +159,12 @@ redis-0                                 1/1     Running   0          13m
 ## 5. Point DNS and sign in
 
 Create a wildcard DNS record for `*.your-domain` pointing at the gateway's ingress (or configure the Cloudflare
-Tunnel). Then open `https://console.your-domain` and sign in as the bootstrap admin.
+Tunnel). Then open `https://console.your-domain` and sign in:
+
+- **With SSO** (if you enabled `bootstrapIdp`) — click **Sign in with Google/OIDC**.
+- **As the platform admin** — `keycloak.platformAdmin.username` with the initial password you set. This is a
+  break-glass account created **once**; change its password in the console afterward and re-deploys won't
+  reset it. Add or remove admins and identity providers in the console — those changes persist across upgrades.
 
 ## Next steps
 
