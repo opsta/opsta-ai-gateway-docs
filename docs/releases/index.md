@@ -8,7 +8,19 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.25.0 — Self-hosted backup & disaster recovery _(latest)_
+## v1.25.1 — Cleaner production deployments _(latest)_
+
+A maintenance release that makes a fresh production install cleaner and more predictable.
+
+- **No example routing in production.** The built-in demo route (used by the local dev/test
+  environment to exercise routing without a real provider) no longer ships to production. A
+  production gateway now exposes **only the routes generated from your configured providers** —
+  nothing is pre-wired, so what you see is exactly what you configured.
+- **Cleaner health reporting.** Because that demo route is gone, GitOps/ArgoCD no longer reports a
+  spurious "degraded" state for it on a fresh install. No action required — upgrading is a
+  configuration-only change with no service impact.
+
+## v1.25.0 — Self-hosted backup & disaster recovery
 
 The platform now protects its own data with **built-in, self-hosted backup** — no external cloud
 dependency. It takes point-in-time backups of the databases and snapshots of your Kubernetes
