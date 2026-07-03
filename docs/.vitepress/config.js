@@ -66,6 +66,7 @@ const sidebar = {
     { text: "Reference architecture", link: "/operate/reference-architecture" },
     { text: "Requirements", link: "/operate/requirements" },
     { text: "Install", link: "/operate/install" },
+    { text: "GitOps install (ArgoCD)", link: "/operate/deploy/gitops" },
     { text: "Production deployment (HA)", link: "/operate/deploy/ha" },
     { text: "Configuration", link: "/operate/configuration" },
     { text: "TLS & domains", link: "/operate/tls-and-domains" },

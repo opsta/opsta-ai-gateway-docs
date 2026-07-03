@@ -21,7 +21,8 @@ releases are applied and reconciled, not in what runs:
   **app-of-apps**, with secrets sourced from **Vault → External Secrets Operator** (kept out of git
   entirely) and the **released OCI chart** pinned per environment. Each environment gets its own GitOps
   repo — scaffold one with the **`customer:init` generator** (it writes the app-of-apps, the OCI-chart
-  pin, vendored CRDs, and per-environment values). Identity is **declarative and reproducible** (see
+  pin, vendored CRDs, and per-environment values). See the **[GitOps install walkthrough](/operate/deploy/gitops)**.
+  Identity is **declarative and reproducible** (see
   below): a rebuilt cluster comes back with the same admin + SSO, no out-of-band step. HA Vault and
   CI-driven multi-cluster promotion continue to harden on the roadmap; the single-cluster production path
   is what runs Opsta's own gateway.
