@@ -8,7 +8,25 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.25.1 — Cleaner production deployments _(latest)_
+## v1.26.0 — Declarative initial admin & SSO for self-hosted installs _(latest)_
+
+A fresh install now bootstraps its **first admin and single sign-on straight from configuration** — no
+manual Keycloak clicking, no setup scripts. Identity becomes part of the versioned, reproducible install.
+
+- **Create-once platform admin.** Set an initial break-glass admin (username + password) in your install
+  config; it's created on first deploy into the admin group. Afterward it's **yours to manage in the
+  console** — change the password there and re-deploys will **never reset it**.
+- **Bootstrap SSO in one setting.** Optionally declare your identity provider (Google / generic OIDC) in
+  config so "Sign in with SSO" works from day one. You still add, change, or remove providers in the admin
+  console anytime — your console changes are preserved across upgrades.
+- **Reproducible & scriptless.** Identity is now config-as-code, so a rebuilt cluster comes back with the
+  same admin + SSO — no out-of-band step. (Replaces the previous bootstrap script.)
+- **Per-environment install tooling.** A generator scaffolds a ready-to-deploy GitOps repo for a new
+  environment, and the installer is fully parameterized (domain, registry, namespaces) for any cluster.
+
+See [SSO & identity providers](/admin/sso-and-idp).
+
+## v1.25.1 — Cleaner production deployments
 
 A maintenance release that makes a fresh production install cleaner and more predictable.
 
