@@ -63,8 +63,8 @@ enter git.
 
 ## 3. Turn on the platform admin + SSO
 
-In your environment's product-chart values (`charts/opsta-ai-gateway/values-prod.yaml` in the generated
-repo), enable the declarative identity:
+In your environment's product-chart overlay (`platform-values/gitops-overrides-prod.yaml` in the generated
+repo — `customer:init` seeds it with these blocks), enable the declarative identity:
 
 ```yaml
 keycloak:
@@ -80,16 +80,27 @@ keycloak:
 
 ## 4. Bootstrap
 
-One command stands up ArgoCD + Vault + operators, seeds Vault from `secrets.yaml`, and applies the root
-app-of-apps pointed at your repo. It's customer-generic — override the coordinates via env vars:
+One command stands up ArgoCD + Vault + External Secrets + the operators, seeds Vault from your secrets file,
+adds the read-only deploy key as ArgoCD's repo credentials, and applies the root app-of-apps pointed at your
+repo. ArgoCD reconciles everything else. Override the coordinates via env vars:
 
 ```bash
-GHCR_USER=<u> GHCR_TOKEN=<t> \
-  CLUSTER=acme-aigw KCTX=<your-kube-context> \
-  REPO_URL=git@github.com:acme/aigw-gitops.git \
+GHCR_USER=<user> GHCR_TOKEN=<token> \
+  GKCTX_PROD=<your-kube-context> GCLUSTER_PROD=<cluster-name> \
+  PROD_REPO_URL=git@github.com:acme/aigw-gitops.git \
+  PROD_DEPLOY_KEY=~/.ssh/acme-aigw \
+  GITOPS_SECRETS=secrets.yaml \
   NS_PREFIX=acme- REGISTRY=ghcr.io \
-  task gitops:bootstrap
+  task gitops:bootstrap:prod
 ```
+
+::: warning The reference bootstrap provisions k3d
+`gitops:bootstrap:prod` is Opsta's own single-node reference — it **creates a local k3d cluster** for
+`GCLUSTER_PROD` if one doesn't already exist. On **your** conformant cluster (RKE2, EKS, GKE, …), point
+`GKCTX_PROD` at it and run the same foundation steps — redis-operator, **Vault** (seeded), **ArgoCD** +
+repo-creds, and the **root app-of-apps** — skipping the k3d-provisioning line. A fully cluster-agnostic
+one-command bootstrap is on the roadmap; until then treat this task as the tested reference to adapt.
+:::
 
 ArgoCD then reconciles the whole stack. Watch it converge:
 
@@ -110,12 +121,12 @@ Add/remove admins and identity providers in the console afterward — those chan
 ::: warning Realm changes need one extra sync
 Enabling `platformAdmin`/`bootstrapIdp` (or any realm change) updates a ConfigMap the identity importer
 reads. Because the importer runs *before* the product app updates that ConfigMap in a combined sync, trigger
-**one more sync of the `keycloak` Application** after the deploy settles so the change is applied — then
-verify the admin exists and can sign in:
+**re-run the identity import** after the deploy settles so the change is applied — then verify the admin
+exists and can sign in. Use the task (it patches the `keycloak` Application to re-run config-cli against the
+current realm ConfigMap):
 
 ```bash
-kubectl -n argocd patch application keycloak --type merge \
-  -p '{"operation":{"sync":{"syncStrategy":{"hook":{}}}}}'
+KCTX=<your-kube-context> task gitops:apply-realm
 ```
 :::
 
