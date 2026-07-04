@@ -112,7 +112,10 @@ postgres:
 ```
 
 The initial admin password and the SSO client secret are **secrets** — put them in your separate secrets file
-(`keycloak.platformAdminPassword`, `keycloak.bootstrapIdpClientSecret`), never in `values.yaml`.
+(`keycloak.platformAdminPassword`, `keycloak.bootstrapIdpClientSecret`), never in `values.yaml`. If you use
+`tls.mode: letsencrypt` with the **cloudflare** DNS-01 solver above, that same secrets file must also hold your
+Cloudflare API token (`cloudflareApiToken`, scoped to `Zone:DNS:Edit` for the domain) — cert-manager uses it to
+solve the ACME challenge for your wildcard certificate.
 
 Secrets (provider keys, OIDC client secret, database passwords) live in a **separate, git-ignored** values file
 or in pre-existing Kubernetes Secrets — never in the file you commit. See
@@ -125,15 +128,38 @@ existing Secrets managed by Vault/sealed-secrets. Do not put credentials in your
 
 ## 3. Install
 
+Alongside the product chart the platform needs three operators — **cert-manager**, a **Redis operator**, and
+**CloudNativePG** — plus the **Gateway API CRDs**. The **product chart itself does not install the operators**;
+it renders the resources they reconcile (Issuer/Certificate, Redis, a PostgreSQL cluster). So install one of two ways.
+
+### Recommended — helmfile (operators + platform together)
+
+The tested path brings up the operators (gated by the `certManager.enabled` / `redisOperator.enabled` /
+`cnpg.enabled` toggles) and the Gateway API CRDs, then the product chart, in the right order — all from your one
+values file:
+
+```bash
+helmfile sync   # run with your values file; the tested end-to-end install
+```
+
+### Alternative — `helm install` (bring your own operators)
+
+If the three operators **and** the Gateway API CRDs are already on the cluster (see
+[Reuse existing operators](/operate/byo-operators) and [Requirements](/operate/requirements)), install just the
+product chart:
+
 ```bash
 helm install opsta-ai-gateway oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway \
-  --version 1.26.0 \
+  --version 1.27.0 \
   --namespace opsta-ai-gateway --create-namespace \
   -f values.yaml -f secrets-values.yaml
 ```
 
-The chart installs the required operators (cert-manager, CloudNativePG, Redis operator) unless you tell it to
-[reuse existing ones](/operate/byo-operators).
+::: warning The product chart does NOT install the operators
+Installing *only* the product chart on a bare cluster leaves its Issuer/Certificate/Redis/PostgreSQL resources
+with no controllers to reconcile them — no TLS and no database. Use helmfile, or install the three operators +
+the Gateway API CRDs first.
+:::
 
 ## 4. Wait for readiness
 

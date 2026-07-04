@@ -1,8 +1,9 @@
 # Reuse existing operators
 
 The platform depends on three Kubernetes operators — **cert-manager**, a **Redis operator**, and
-**CloudNativePG**. By default the chart installs them for you. If your cluster already runs compatible versions,
-you can reuse them instead and avoid duplicates.
+**CloudNativePG**. By default the **helmfile install** brings them up for you (the product chart itself does not —
+it only renders the resources they reconcile). If your cluster already runs compatible versions, reuse them
+instead and avoid duplicates.
 
 ::: info Who this is for
 Platform engineers integrating the gateway into an existing cluster that already has shared operators.
