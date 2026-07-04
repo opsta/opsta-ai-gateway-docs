@@ -43,6 +43,18 @@ If no route is a confident match, the request falls back to a default model. Eve
 limits, metering — works exactly as with a named model. Ask your admin which routes are configured for
 your project (they can show you on **Projects → Auto Routing → Test a prompt**).
 
+## Tool-result compression
+
+If your administrator has enabled it for your project, the gateway may **compact the content of `tool`
+messages** before sending your request to the model — minifying verbose JSON and collapsing redundant
+whitespace. This shrinks the token bill on tool-heavy agent workloads.
+
+It's transparent: **you don't change anything** in your requests. Only `tool_result` content is affected —
+your `user`, `system`, and `assistant` messages and the message structure are never altered. In the
+*aggressive* mode an unusually large tool output may be truncated to a head and tail with an honest
+`…[N bytes elided by gateway]…` marker in place of the middle. If you ever need the full, untouched tool
+output, ask your admin to set the project's compression mode to **off** or **lossless**.
+
 ## Next steps
 
 - [Connect a client](/user/connect-a-client) — send a request with a logical model.

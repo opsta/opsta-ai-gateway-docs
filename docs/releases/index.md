@@ -8,7 +8,26 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.26.0 — Declarative initial admin & SSO for self-hosted installs _(latest)_
+## v1.27.0 — Tool-result compression _(latest)_
+
+Tool-heavy agent traffic now costs less. The gateway can **deterministically compress the content of
+`tool_result` messages** before they reach the model — shrinking the token bill without changing anything
+your clients send.
+
+- **Two safe modes, opt-in per project.** **Lossless** minifies JSON and collapses redundant whitespace and
+  repeated lines — the model sees the same information, just shorter. **Aggressive** additionally truncates a
+  single very large tool output to a head + tail with an honest `…[N bytes elided by gateway]…` marker.
+  Default **off**.
+- **Only tool output is touched.** User, system, and assistant messages — and the message structure — are
+  never modified, and any unexpected request is passed through unchanged (fail-open).
+- **Proof before you widen it.** The console shows **realized byte and token savings** on live traffic, and a
+  **dry-run preview** runs the exact engine on a sample you paste and reports the precise token delta.
+- **Cache-safe by design.** Compression is deterministic and runs before the semantic cache, so it keeps
+  provider prompt-caching warm across turns instead of busting it.
+
+See [Tool-result compression](/admin/compression).
+
+## v1.26.0 — Declarative initial admin & SSO for self-hosted installs
 
 A fresh install now bootstraps its **first admin and single sign-on straight from configuration** — no
 manual Keycloak clicking, no setup scripts. Identity becomes part of the versioned, reproducible install.
