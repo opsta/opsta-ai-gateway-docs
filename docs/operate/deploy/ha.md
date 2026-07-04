@@ -118,8 +118,13 @@ after** deleting a control-plane pod *and* a CNPG replica (the killed pods resch
 surfaced and were fixed in the chart/tooling — called out inline below (storage class, domain-at-bootstrap,
 the LoadBalancer edge).
 
-**Still pending:** the backup **restore drill** on a long-lived HA cluster, and a **regional (multi-zone)**
-control-plane confirmation run.
+**Multi-zone (regional) HA confirmed (regional GKE, 1 node/zone, 2026-07-04):** on a regional cluster with
+one node in each of three zones, **CNPG Postgres ×3 and Redis ×3 spread across all three zones**, the
+gateway data plane ran **2 replicas across two zones**, a **real governed chat completion returned 200**
+end-to-end, and killing one of the two gateway replicas left the surviving zone serving **6/6 requests with
+zero drops**. A full zone loss is survivable.
+
+**Still pending:** the backup **restore drill** on a long-lived HA cluster.
 :::
 
 ## The deployment flow
