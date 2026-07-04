@@ -88,8 +88,9 @@ The gateway is reached through one LoadBalancer Service; `*.<baseDomain>` points
 
 ### 8. Tooling on your workstation
 
-`kubectl`, `helm` (pinned — see [Upgrades](/operate/upgrades)), `helmfile`, `yq`, `jq`, plus your
-TLS/secret tooling. The released chart is pulled from `oci://ghcr.io/opsta/opsta-ai-gateway/charts` at
+`kubectl`, `helm` (pinned — see [Upgrades](/operate/upgrades)), `task`, `yq`, `jq`, `git`,
+`ssh-keygen`, plus your TLS/secret tooling (`helmfile` only for the fallback path). The released chart is
+pulled from `oci://ghcr.io/opsta/opsta-ai-gateway/charts` at
 a pinned `vX.Y.Z` — no repo clone needed for the install.
 
 ---
@@ -142,81 +143,77 @@ of this runbook is identical regardless of how the cluster was created.
 
 ### Phase 1 — Configure the appliance
 
-**Intent:** set the values and secrets the install reads. Two files: a values file (non-secret config)
-and a git-ignored `secrets-values.yaml` (credentials).
+**Intent:** decide the config `customer:init` (Phase 2) bakes into your GitOps repo, and fill the
+git-ignored `secrets.yaml` it generates. Nothing is applied yet.
 
-1. **Values.** Set at minimum:
-   ```yaml
-   global:
-     baseDomain: <your-domain>          # e.g. ai-gateway.example.com
-     highAvailability: true             # HA; false for the standalone quick-start
-     storageClass: <your-default-sc>
-   tls:
-     mode: letsencrypt                  # or "provided" (you supply the wildcard cert)
-   postgres:
-     backup: { enabled: true }          # + object store (see secrets); a readiness gate
-   ```
+1. **Config decisions** — these become `customer:init` flags (Phase 2):
+
+   | Decision | `customer:init` flag | Notes |
+   |---|---|---|
+   | Domain | `DOMAIN=<your-domain>` | → `global.baseDomain` (see warning below) |
+   | HA vs standalone | `HA=true` \| `HA=false` | HA = 3× DB/Redis, 2× control/data plane; standalone = 1 each |
+   | Storage class | `STORAGE_CLASS=<your-default-sc>` | your cluster's real default RWO class (see warning) |
+   | Edge | `ACCESS_MODE=lb` \| `tunnel` | `lb` = LoadBalancer + DNS A-records; `tunnel` = Cloudflare Tunnel |
+   | TLS | `TLS_MODE=letsencrypt` \| `provided` | `letsencrypt` needs `DNS_ZONE=<zone>` for DNS-01 |
 
    ::: warning Two settings that must be right *before* you install
-   - **`storageClass`** must be **your cluster's real default RWO class** (e.g. `standard-rwo` on GKE,
-     `gp3`/`ebs-sc` on EKS, your CSI class on RKE2) — it drives every PVC, including the bootstrap ones. A
-     wrong/empty value leaves pods `Pending` on `unbound PersistentVolumeClaims` at bootstrap.
-   - **`baseDomain`** must be the final domain **from the first install**. Changing it *after* the platform
-     is up rebuilds the routes but leaves the gateway's governance plugins scoped to the old domain, so
-     `/v1` requests return **404** until a clean re-reconcile. Set it once, correctly, up front.
+   - **`STORAGE_CLASS`** must be **your cluster's real default RWO class** (`standard-rwo` on GKE,
+     `gp3`/`ebs-sc` on EKS, your CSI class on RKE2). A wrong/empty value leaves pods `Pending` on
+     `unbound PersistentVolumeClaims` at bootstrap.
+   - **`DOMAIN`** must be the final domain **from the first install**. Changing it *after* the platform is
+     up rebuilds the routes but leaves the gateway's governance plugins scoped to the old domain, so `/v1`
+     requests return **404** until a clean re-reconcile. Set it once, correctly, up front.
    :::
-2. **Secrets** (the `secrets-values.yaml` pattern — never commit it):
-   ```bash
-   cp secrets-values.example.yaml secrets-values.yaml
-   ./gen-secrets.sh secrets-values.yaml        # fills GENERATE placeholders with strong values
-   # then edit secrets-values.yaml: provider API key(s), IdP client secret, object-store creds,
-   # and (if tls.mode=provided) the wildcard cert + key. Source them from your vault.
-   ```
-   `secrets.createFromValues: true` turns these into Kubernetes Secrets at install.
-3. **Image pull.** The released images are private and run in several namespaces. Set the registry
-   credential (an Opsta-provided `read:packages` token) and the chart templates the `ghcr-pull` pull
-   secret into **every namespace it owns** — no manual per-namespace `kubectl create secret`:
-   ```yaml
-   secrets:
-     registryAuth:
-       create: true
-       server: ghcr.io
-       username: <ghcr-user>          # username + token live in secrets-values.yaml, never in git
-       password: <token-with-read:packages>
-   ```
 
-::: tip Verified
-The values + `secrets-values.yaml` + `gen-secrets.sh` + `createFromValues` flow is the one the product
-installs from in every environment (dev and the live prod deploy).
-:::
+2. **Secrets** — `customer:init` writes a `secrets.example.yaml`; copy it to a **git-ignored**
+   `secrets.yaml` and fill it (or generate a self-consistent set, then override the reals): provider API
+   key(s), the initial admin password, the DNS-01 API token, the IdP client secret, and (if
+   `TLS_MODE=provided`) the wildcard cert + key. These are seeded into **Vault → External Secrets** at
+   bootstrap; they never enter git.
 
-### Phase 2 — Install
+3. **Image pull** — the released chart + images are pulled from GHCR with a `read:packages` token, passed
+   to the bootstrap as `GHCR_USER`/`GHCR_TOKEN` (Phase 2). The chart templates the pull secret into every
+   namespace it owns — no manual per-namespace `kubectl create secret`.
 
-**Intent:** install the Gateway API CRDs, then sync the whole appliance from the released OCI chart in
-one command (it sequences the operators → gateway → keycloak via `needs:`).
+### Phase 2 — Install (GitOps — the validated path)
+
+**Intent:** scaffold a per-environment GitOps repo, run one imperative bootstrap, and let **ArgoCD**
+reconcile the whole appliance from the **released OCI chart** (pinned automatically to the current release —
+no version to hardcode). This is the path the [multi-zone validation above](#validation-status) exercised
+end-to-end. Full walkthrough: **[GitOps install](/operate/deploy/gitops)**. (The older `helmfile sync` flow
+remains as a fallback — see [Install](/operate/install#_3-install).)
+
+**Standalone vs HA is one flag:** `HA=true` below for HA; **`HA=false`** for the single-node quick-start
+(see [Appendix A](#appendix-a-standalone-quick-start)). Everything else is identical.
 
 ```bash
-# 1. Gateway API CRDs (server-side: the HTTPRoute CRD exceeds kubectl's client-side limit)
-kubectl apply --server-side --force-conflicts -f \
-  https://github.com/opsta/opsta-ai-gateway/raw/v1.12.0/manifests/crds/gateway-api/experimental-install.yaml
+# 1. Scaffold your environment repo. customer:init bakes your domain, HA, LB/tunnel, and the cluster's
+#    storage class into a ready-to-commit GitOps repo pinned to the released OCI chart.
+CUSTOMER=acme DOMAIN=gw.acme.com REPO_URL=git@github.com:acme/aigw-gitops.git \
+  HA=true ACCESS_MODE=lb STORAGE_CLASS=<your-default-sc> DNS_ZONE=<your-dns-zone> \
+  TLS_MODE=letsencrypt task customer:init
 
-# 2. Log in to the chart/image registry, then sync the appliance at the pinned version
-echo "$GHCR_TOKEN" | helm registry login ghcr.io -u <user> --password-stdin
-PRODUCT_VERSION=v1.12.0 helmfile -e <your-env> sync --sync-args "--server-side=false --timeout 20m"
+# 2. Fill the git-ignored secrets.yaml (provider keys, admin password, DNS/registry tokens — never
+#    committed), commit + push the generated ./gitops-acme/, and add a READ-ONLY deploy key to it.
+
+# 3. Bootstrap — one command stands up ArgoCD + Vault + operators, seeds Vault, and points ArgoCD at
+#    your repo. IMPORTANT: pass the routing vars as CLI ARGS *after* the task name (not leading env vars).
+GHCR_USER=<user> GHCR_TOKEN=<token-with-read:packages> task gitops:bootstrap:prod \
+  GKCTX_PROD=<your-kube-context> GCLUSTER_PROD=<cluster-name> \
+  PROD_REPO_URL=git@github.com:acme/aigw-gitops.git PROD_DEPLOY_KEY=~/.ssh/acme-aigw \
+  GITOPS_SECRETS=./gitops-acme/secrets.yaml \
+  NS_PREFIX=acme- REGISTRY=ghcr.io STORAGE_CLASS=<your-default-sc>
+
+# The bootstrap prints a TARGET banner (context / repo / secrets) before it acts — read it. It installs
+# the Gateway API CRDs as an ArgoCD app (no manual apply). Watch ArgoCD converge:
+kubectl --context <your-kube-context> -n argocd get applications -w
 ```
 
-`helmfile sync` installs cert-manager → redis-operator → cnpg → LGTM → opsta-ai-gateway → keycloak in
-dependency order. Watch the rollout:
-
-```bash
-kubectl get pods -A
-```
-
-**Expected:** every component reaches Running. On a from-scratch standalone install of v1.12.0
-(validated on a clean cluster) this settles at **all core pods Running** — Higress gateway +
-controller, control-plane, console, Postgres (cnpg), Redis, Keycloak, and the LGTM stack
-(mimir/loki/tempo/grafana/alloy) — with the WasmPlugin chain programmed (`kubectl get wasmplugin -A`
-shows key-auth, ai-statistics, model-router, the guardrail/cache/MCP plugins, etc.).
+**Expected:** every ArgoCD Application reaches `Synced / Healthy` (first HA reconcile ~10–20 min) — Higress
+gateway + controller, control-plane, console, Postgres (CNPG), Redis, Keycloak, and the LGTM stack, with
+the WasmPlugin chain programmed (`kubectl get wasmplugin -A` shows key-auth, ai-statistics, model-router,
+the guardrail/cache/MCP plugins). If a bootstrap PVC (`argocd-redis`, `vault-raft`) sticks `Pending`, your
+`STORAGE_CLASS` is wrong — set it to the cluster's real default RWO class.
 
 ### Phase 3 — Verify the install
 
@@ -239,9 +236,10 @@ curl -s https://api-<baseDomain>/v1/chat/completions \
 - **(HA)** the first PostgreSQL backup job succeeded (see [Backup & DR](/operate/backup-and-dr)).
 
 ::: tip Verified
-This phase was run from scratch on a clean cluster against the v1.12.0 release: clean `helmfile sync`,
-all core pods Running, and 120/120 governed completions at `200`. The released-OCI-chart install path
-is additionally exercised by every production deploy.
+The GitOps path in Phase 2 was run from scratch on real GKE clusters (zonal **and** regional) against the
+current released OCI chart: clean bootstrap, all ArgoCD apps `Synced / Healthy`, and **real governed chat
+completions returned `200`** over publicly-trusted TLS. The released-OCI-chart install is additionally
+exercised by every production deploy.
 :::
 
 ### Phase 4 — Day-1 configuration
@@ -317,15 +315,16 @@ values). The appliance is still one support boundary, but the operator lifecycle
 [Reuse existing operators](/operate/byo-operators).
 
 ### Appendix D — Upgrade & rollback
-Upgrade = bump `PRODUCT_VERSION` and re-run `helmfile -e <env> sync`. **Always back up the database
-first** — control-plane migrations are **forward-only at runtime**, so a rollback across a schema
-change is not automatic (see [Shared-responsibility](/operate/shared-responsibility#upgrade-reversibility)).
-Full upgrade/rollback procedure: [Upgrades](/operate/upgrades).
+Upgrade = **bump the OCI chart pin in your GitOps repo** (the released `vX.Y.Z`) and let ArgoCD reconcile
+— no imperative sync. **Always back up the database first** — control-plane migrations are
+**forward-only at runtime**, so a rollback across a schema change is not automatic (see
+[Shared-responsibility](/operate/shared-responsibility#upgrade-reversibility)). Full upgrade/rollback
+procedure: [Upgrades](/operate/upgrades).
 
 ### Appendix E — Uninstall / teardown
 ```bash
-# Remove the appliance releases (keeps the cluster)
-helmfile -e <your-env> destroy
+# Remove the root app-of-apps (ArgoCD prunes the appliance; keeps the cluster). PVCs are retained.
+kubectl -n argocd delete application platform
 # PVCs are retained by default — delete them to remove data (irreversible):
 kubectl get pvc -A | grep -E 'opsta|observability|cnpg|redis'
 # kubectl delete pvc <name> -n <ns>   # only when you mean it

@@ -31,9 +31,24 @@ Both are production paths and share the same identity model.
 ```bash
 CUSTOMER=acme DOMAIN=gw.acme.com \
   REPO_URL=git@github.com:acme/aigw-gitops.git \
-  TLS_MODE=letsencrypt TUNNEL=false \
+  HA=true ACCESS_MODE=lb STORAGE_CLASS=<your-default-sc> DNS_ZONE=<your-dns-zone> \
+  TLS_MODE=letsencrypt \
   task customer:init
 ```
+
+The knobs bake your environment's shape into the generated repo (validated on GKE, zonal + regional):
+
+| Flag | Effect |
+|---|---|
+| `HA=true` \| `false` | HA (3× DB/Redis, 2× control + **data** plane) vs standalone (1 each) |
+| `ACCESS_MODE=lb` \| `tunnel` | LoadBalancer + DNS A-records vs Cloudflare Tunnel |
+| `STORAGE_CLASS=<sc>` | **your cluster's real default RWO class** (`standard-rwo` on GKE, etc.) — else the bootstrap PVCs hang `Pending` |
+| `DOMAIN` / `DNS_ZONE` | your gateway domain (baked at scaffold time) + the DNS-01 zone |
+
+::: warning `DOMAIN` must be final at scaffold time
+Set the customer's real domain now. Changing `baseDomain` *after* the platform is up leaves the gateway's
+governance plugins scoped to the old domain → `/v1` requests `404` until a clean re-reconcile.
+:::
 
 This writes a ready-to-commit repo under `./gitops-acme/`:
 
@@ -82,24 +97,26 @@ keycloak:
 
 One command stands up ArgoCD + Vault + External Secrets + the operators, seeds Vault from your secrets file,
 adds the read-only deploy key as ArgoCD's repo credentials, and applies the root app-of-apps pointed at your
-repo. ArgoCD reconciles everything else. Override the coordinates via env vars:
+repo. ArgoCD reconciles everything else. It **auto-detects a reachable `GKCTX_PROD` and skips the local-k3d
+provisioning** (validated on GKE), so on your own cluster it just runs the foundation steps against it.
 
 ```bash
-GHCR_USER=<user> GHCR_TOKEN=<token> \
-  GKCTX_PROD=<your-kube-context> GCLUSTER_PROD=<cluster-name> \
-  PROD_REPO_URL=git@github.com:acme/aigw-gitops.git \
-  PROD_DEPLOY_KEY=~/.ssh/acme-aigw \
-  GITOPS_SECRETS=secrets.yaml \
-  NS_PREFIX=acme- REGISTRY=ghcr.io \
-  task gitops:bootstrap:prod
+GHCR_USER=<user> GHCR_TOKEN=<token-with-read:packages> \
+  task gitops:bootstrap:prod \
+    GKCTX_PROD=<your-kube-context> GCLUSTER_PROD=<cluster-name> \
+    PROD_REPO_URL=git@github.com:acme/aigw-gitops.git \
+    PROD_DEPLOY_KEY=~/.ssh/acme-aigw \
+    GITOPS_SECRETS=./gitops-acme/secrets.yaml \
+    NS_PREFIX=acme- REGISTRY=ghcr.io STORAGE_CLASS=<your-default-sc>
 ```
 
-::: warning The reference bootstrap provisions k3d
-`gitops:bootstrap:prod` is Opsta's own single-node reference — it **creates a local k3d cluster** for
-`GCLUSTER_PROD` if one doesn't already exist. On **your** conformant cluster (RKE2, EKS, GKE, …), point
-`GKCTX_PROD` at it and run the same foundation steps — redis-operator, **Vault** (seeded), **ArgoCD** +
-repo-creds, and the **root app-of-apps** — skipping the k3d-provisioning line. A fully cluster-agnostic
-one-command bootstrap is on the roadmap; until then treat this task as the tested reference to adapt.
+::: warning Pass the routing vars as CLI args, and set `STORAGE_CLASS`
+- The `GKCTX_PROD` / `PROD_REPO_URL` / … routing vars are safest passed as **CLI args after the task name**
+  (as above), not as leading env vars — only `GHCR_USER`/`GHCR_TOKEN` are env. The task prints a **target
+  banner** (context / repo / secrets) before it acts — **read it** to confirm you're aiming at the right
+  cluster.
+- Set **`STORAGE_CLASS`** to your cluster's real default RWO class, or the `argocd-redis` / `vault-raft`
+  bootstrap PVCs hang `Pending`.
 :::
 
 ArgoCD then reconciles the whole stack. Watch it converge:
