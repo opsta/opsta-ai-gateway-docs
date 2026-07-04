@@ -110,9 +110,16 @@ seeded. Two multi-node-only install issues surfaced and were fixed: the **Gatewa
 applied before the chart (Phase 2, step 1 — managed clusters don't pre-ship them), and the embedding
 model-seed job must not share the model PVC across nodes.
 
-**Still pending a long-lived HA cluster:** the HA-failover behaviors (3-replica Postgres/Redis **failover**,
-multi-node anti-affinity under node loss, object-storage LGTM) and the backup **restore drill** — marked
-where they apply.
+**HA failover validated on a real multi-node cluster (4-node GKE, 2026-07-04):** a full HA install off the
+released OCI chart (v1.27.0) via the GitOps path — **18/18 apps Healthy**, CNPG Postgres ×3, Redis 3 +
+Sentinel 3, control-plane ×2 spread across distinct nodes, real cloud LoadBalancer + Let's Encrypt wildcard
+(DNS-01). **Failover proven:** a live `https://api.<domain>/` request stayed **200 before, during, and
+after** deleting a control-plane pod *and* a CNPG replica (the killed pods rescheduled). Six install issues
+surfaced and were fixed in the chart/tooling — called out inline below (storage class, domain-at-bootstrap,
+the LoadBalancer edge).
+
+**Still pending:** the backup **restore drill** on a long-lived HA cluster, and a **regional (multi-zone)**
+control-plane confirmation run.
 :::
 
 ## The deployment flow
@@ -144,6 +151,15 @@ and a git-ignored `secrets-values.yaml` (credentials).
    postgres:
      backup: { enabled: true }          # + object store (see secrets); a readiness gate
    ```
+
+   ::: warning Two settings that must be right *before* you install
+   - **`storageClass`** must be **your cluster's real default RWO class** (e.g. `standard-rwo` on GKE,
+     `gp3`/`ebs-sc` on EKS, your CSI class on RKE2) — it drives every PVC, including the bootstrap ones. A
+     wrong/empty value leaves pods `Pending` on `unbound PersistentVolumeClaims` at bootstrap.
+   - **`baseDomain`** must be the final domain **from the first install**. Changing it *after* the platform
+     is up rebuilds the routes but leaves the gateway's governance plugins scoped to the old domain, so
+     `/v1` requests return **404** until a clean re-reconcile. Set it once, correctly, up front.
+   :::
 2. **Secrets** (the `secrets-values.yaml` pattern — never commit it):
    ```bash
    cp secrets-values.example.yaml secrets-values.yaml
@@ -259,11 +275,32 @@ Sign the checklist's sign-off table; you're in production.
 
 ## Appendices
 
-- **Appendix A — Standalone / PoC quick-start** — the diffs from the HA flow: one node,
-  `global.highAvailability=false` (1 replica per component, no PDB/anti-affinity), backups optional,
-  single-binary LGTM (Loki/Tempo single-binary + the all-in-one Mimir chart). Same Phase 1–3 commands;
-  just the standalone values. This is the shortest path to a demo and is the configuration validated
-  end-to-end above (32 pods Running, 120/120 governed completions at `200`).
+### Appendix A — Standalone / PoC quick-start
+
+The **same runbook** — Phases 0–3 are identical — with a single-node footprint. It's the shortest path to
+a demo, and the configuration validated end-to-end above (32 pods Running, 120/120 governed completions at
+`200`). Only the Phase 1 values differ:
+
+```yaml
+global:
+  baseDomain: <your-domain>       # still set correctly up front (see the Phase 1 warning)
+  highAvailability: false         # 1 replica per component, no PDB/anti-affinity
+  storageClass: <your-default-sc> # still the cluster's real default RWO class
+tls:
+  mode: letsencrypt               # or "provided"
+postgres:
+  backup: { enabled: false }      # backups optional for a PoC (turn on for anything kept)
+observability:
+  storage: local                  # filesystem PVC — single-binary Loki/Tempo + all-in-one Mimir
+                                   # (HA uses object storage instead)
+```
+
+What changes vs. HA: **1 node is enough**; Postgres/Redis/control-plane run a single replica each (no
+failover); observability uses a filesystem PVC instead of an object store; DNS can point at a single node
+IP / `hosts` entry rather than a LoadBalancer. Everything else — the install commands, the WasmPlugin
+chain, the day-1 provider/model/key setup — is the same. To grow a PoC into HA later, set
+`highAvailability: true` (+ ≥3 nodes and an object store) and re-sync.
+
 ### Appendix B — Air-gap
 No outbound internet: mirror the chart + every image into your internal registry (e.g. Harbor) and
 point the install at it, plus the LLM-provider egress allowlist. Full procedure:
