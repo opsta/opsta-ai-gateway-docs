@@ -1,8 +1,15 @@
 # Install
 
-The whole platform is **one Helm chart** with **one values file**. You set a base domain, choose a TLS mode,
-pick a few high-level toggles, and install. The chart brings up the gateway, control plane, database, identity,
-observability, and console together.
+The whole platform — the gateway, control plane, database, identity, observability, and console — is driven by
+**one values file** (a base domain, a TLS mode, and a few high-level toggles) and deployed as a **coordinated
+bundle of Helm releases**. You deploy that bundle one of two ways: **GitOps** (recommended) or **helmfile**.
+
+::: info It's a bundle, not a single `helm install`
+The gateway (Higress), identity (Keycloak), observability (LGTM), and the cert-manager / CloudNativePG / Redis
+operators are their own upstream releases; the **`opsta-ai-gateway` chart** is the Opsta layer on top (control
+plane, console, gateway config). GitOps and helmfile bring up **all of them together** from your one values
+file. Installing *only* the `opsta-ai-gateway` chart is an advanced path (see [§3](#_3-install)).
+:::
 
 ::: info Prerequisite
 Make sure your cluster meets the [Requirements](/operate/requirements) first — Kubernetes ≥ 1.28, a default
@@ -11,11 +18,13 @@ StorageClass, a base domain, and a way to issue a wildcard certificate.
 
 ## Install modes
 
-The platform supports **two install modes** — both deploy the *same* Helm chart; they differ only in *how*
-releases are applied and reconciled, not in what runs:
+The platform is a **bundle of Helm releases** — the Higress gateway, Keycloak, the LGTM observability stack,
+the cert-manager / CloudNativePG / Redis operators, and the Opsta AI Gateway governance chart — all driven by
+your **one values file**. There are **two modes** to deploy that bundle; they differ in *how* the releases are
+applied and reconciled, not in what runs:
 
-- **Helmfile (default, recommended).** The tested production path documented on this page: one chart, one
-  values file, `helmfile sync`. This is what [Requirements](/operate/requirements),
+- **Helmfile (default, recommended).** The tested path: one values file drives `helmfile sync`, which installs
+  every release in the right order. This is what [Requirements](/operate/requirements),
   [Production deployment (HA)](/operate/deploy/ha), and the deployment runbook target.
 - **ArgoCD GitOps (production).** A continuously-reconciled, drift-correcting, audited deploy via an ArgoCD
   **app-of-apps**, with secrets sourced from **Vault → External Secrets Operator** (kept out of git
@@ -28,9 +37,9 @@ releases are applied and reconciled, not in what runs:
   is what runs Opsta's own gateway.
 
 ::: tip Which to use
-Both are production paths. Use **helmfile** for a straightforward `helm/helmfile sync` install; use **GitOps**
+Both are production paths. Use **helmfile** for a straightforward `helmfile sync` install; use **GitOps**
 when you want continuous drift-correction, an audit trail, and secrets that never touch git. They deploy the
-same chart and share the same declarative identity model.
+same bundle from the same values and share the same declarative identity model.
 :::
 
 ## Deployment topology
@@ -64,9 +73,12 @@ flowchart TB
 
 ## 1. Add the chart repository
 
-The chart is published as an OCI artifact at `oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway`.
-The chart **and all product images are public** — no registry login is required to pull them. (For an
-air-gapped install you mirror them into your own registry instead; see [Air-gapped install](/operate/air-gap).)
+The Opsta layer of the bundle is published as an OCI chart at
+`oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway` (the control plane, console, and gateway config).
+The rest of the bundle — Higress, Keycloak, LGTM, and the operators — comes from their **public upstream Helm
+repos** (helmfile/GitOps add those for you). The Opsta chart **and all product images are public** — no
+registry login is required to pull them. (For an air-gapped install you mirror everything into your own
+registry instead; see [Air-gapped install](/operate/air-gap).)
 
 ```bash
 helm registry login ghcr.io   # only if you mirrored the chart into a private registry
@@ -128,37 +140,42 @@ existing Secrets managed by Vault/sealed-secrets. Do not put credentials in your
 
 ## 3. Install
 
-Alongside the product chart the platform needs three operators — **cert-manager**, a **Redis operator**, and
-**CloudNativePG** — plus the **Gateway API CRDs**. The **product chart itself does not install the operators**;
-it renders the resources they reconcile (Issuer/Certificate, Redis, a PostgreSQL cluster). So install one of two ways.
+The bundle installs, alongside the Opsta chart: the **Higress gateway**, **Keycloak**, the **LGTM** observability
+stack, the **cert-manager / Redis / CloudNativePG** operators, and the **Gateway API CRDs**. Deploy the whole
+bundle one of two ways — both are complete, from a bare cluster.
 
-### Recommended — helmfile (operators + platform together)
+### Recommended — GitOps (complete, drift-corrected)
 
-The tested path brings up the operators (gated by the `certManager.enabled` / `redisOperator.enabled` /
-`cnpg.enabled` toggles) and the Gateway API CRDs, then the product chart, in the right order — all from your one
-values file:
+Scaffold a per-environment GitOps repo with the **`customer:init` generator**; ArgoCD's app-of-apps brings up
+every release from your values — continuously reconciled, audited, with secrets via **Vault → External Secrets**.
+This is the production path, and a rebuilt cluster comes back identical. See the
+**[GitOps install walkthrough](/operate/deploy/gitops)**.
+
+### Recommended — helmfile (complete, scripted)
+
+Your one values file drives `helmfile sync`, which installs **every** release — operators + gateway + identity +
+observability + the Opsta chart — in the right order:
 
 ```bash
-helmfile sync   # run with your values file; the tested end-to-end install
+helmfile sync   # the tested end-to-end install; runs from the deploy bundle with your values file
 ```
 
-### Alternative — `helm install` (bring your own operators)
+### Advanced — install the Opsta chart on its own
 
-If the three operators **and** the Gateway API CRDs are already on the cluster (see
-[Reuse existing operators](/operate/byo-operators) and [Requirements](/operate/requirements)), install just the
-product chart:
+The `opsta-ai-gateway` chart is only the Opsta layer (control plane, console, gateway config). Install it alone
+**only if you already run** Higress, Keycloak, LGTM, the three operators, and the Gateway API CRDs — it renders
+resources (Gateway/HTTPRoutes, WasmPlugins, Issuer/Certificate, Redis, a PostgreSQL cluster) that those
+components reconcile (see [Reuse existing operators](/operate/byo-operators)):
 
 ```bash
 helm install opsta-ai-gateway oci://ghcr.io/opsta/opsta-ai-gateway/charts/opsta-ai-gateway \
-  --version 1.27.0 \
-  --namespace opsta-ai-gateway --create-namespace \
+  --version 1.27.0 --namespace opsta-ai-gateway --create-namespace \
   -f values.yaml -f secrets-values.yaml
 ```
 
-::: warning The product chart does NOT install the operators
-Installing *only* the product chart on a bare cluster leaves its Issuer/Certificate/Redis/PostgreSQL resources
-with no controllers to reconcile them — no TLS and no database. Use helmfile, or install the three operators +
-the Gateway API CRDs first.
+::: warning Not a from-scratch install
+On a bare cluster this leaves the gateway config, certificates, and database resources with nothing to run them
+— no gateway, no identity, no TLS, no database. For a fresh cluster use **GitOps** or **helmfile** above.
 :::
 
 ## 4. Wait for readiness
