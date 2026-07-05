@@ -8,7 +8,30 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.27.0 — Tool-result compression _(latest)_
+## v1.28.0 — Platform-engineering chatbot _(latest)_
+
+A new member surface: **chat with an AI platform engineer to scaffold a new platform** — pick a
+project, describe what you want, and let the assistant do the repetitive setup work, with a
+human approval gate before anything is opened on GitHub.
+
+- **Scaffold a platform by chatting about it.** Open **Platform engineer** in the console, pick a
+  project, and describe what you want scaffolded. The assistant streams its reasoning and the
+  tool steps it takes, live, in the chat window.
+- **You approve before anything ships.** Before the assistant opens any pull requests, it stops
+  and asks — with a summary and a reviewable diff. Approve to proceed, or reject and nothing is
+  created.
+- **A real PR, right in the chat.** Once approved, the chatbot shows you the created repository
+  and pull request as a card in the conversation.
+- **Conversations persist.** Reload the page and your conversation — including an
+  already-approved request and its PR — is exactly as you left it.
+- **Connect GitHub once.** A project's GitHub connection is set up from the chat's settings page
+  and reused for every scaffold request in that project.
+- **Generate-then-approve, not auto-apply.** This release scaffolds and opens pull requests for
+  your review; applying changes to a live cluster is a deliberate later step, not automatic.
+
+See [Platform engineering chat](/user/platform-engineer).
+
+## v1.27.0 — Tool-result compression
 
 Tool-heavy agent traffic now costs less. The gateway can **deterministically compress the content of
 `tool_result` messages** before they reach the model — shrinking the token bill without changing anything

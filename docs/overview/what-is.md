@@ -52,6 +52,10 @@ Opsta AI Gateway puts a single, governed control point in front of all of it.
   same controls as your LLM traffic. One **[Agent & Tool catalog](/admin/catalog)** shows every agent
   and tool across the org with its owner and risk tier, and you can **restrict which tools each agent may
   call** (a per-agent tool allow-list, enforced at the gateway).
+- **Scaffold platforms in chat** — a project-scoped [platform-engineering chat](/user/platform-engineer)
+  where a member describes what to scaffold and an AI agent proposes it, with an **approval gate**
+  (review the diff, approve or reject) before anything is opened on GitHub; the conversation and its
+  resulting pull request persist across reloads.
 - **Keep it yours** — self-hosted and air-gap installable. The data plane runs in your cluster; sensitive
   prompts and data never leave your environment. See [Data sovereignty](/security/data-sovereignty).
 - **Back up & recover** — self-hosted [backup & disaster recovery](/operate/backup-and-dr): point-in-time

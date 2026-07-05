@@ -27,6 +27,7 @@ const sidebar = {
     { text: "Models & routing", link: "/user/models-and-routing" },
     { text: "Use prompt templates", link: "/user/use-prompt-templates" },
     { text: "Use MCP servers", link: "/user/use-mcp-servers" },
+    { text: "Platform engineering chat", link: "/user/platform-engineer" },
     { text: "Usage & budget", link: "/user/usage-and-budget" },
     { text: "Blocked requests", link: "/user/blocked-requests" },
   ]}],
