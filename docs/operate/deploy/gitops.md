@@ -93,6 +93,45 @@ keycloak:
     hostedDomain: acme.example       # optional Google workspace gate
 ```
 
+## 3b. Optional: the platform-engineering agent runtime
+
+The [platform-engineering chat](/user/platform-engineer) is powered by a separate, **licensed agent
+runtime**. It ships as an **independent GitOps app** — its own ArgoCD Application, its own namespace, and
+its own version pin — that you enable only if you license the module. When it's off, nothing about it is
+deployed and the rest of the product is unaffected.
+
+To turn it on in your environment's `config.yaml`:
+
+```yaml
+peRuntime:
+  enabled: true      # off by default
+```
+
+The runtime **container image is a private, licensed artifact** hosted on GitHub Container Registry
+(`ghcr.io/opsta/opsta-runtime`, internal visibility). Every cluster pulls it with an image-pull secret that
+External Secrets builds from your credentials, alongside the runtime's own LLM and GitHub-App credentials —
+add them to your git-ignored `secrets.yaml`:
+
+```yaml
+peRuntime:
+  ghcrPull:                       # a read:packages token for the licensed image
+    username: "<ghcr-username>"
+    token: "<ghcr-read-token>"
+  llm:                            # the LLM endpoint the runtime uses to scaffold
+    baseUrl: "https://…"
+    apiKey: "<key>"
+  githubApp:                      # the GitHub App that opens the scaffold PRs
+    appId: "<id>"
+    installationId: "<id>"
+    org: "<github-org>"
+    privateKeyPem: |
+      <the App private key PEM>
+```
+
+These are seeded into Vault at bootstrap; the runtime chart's ExternalSecrets materialize them in its
+namespace. On upgrade, the runtime is pinned in the component matrix (`version.yaml`) and promoted like any
+other component — no separate release step.
+
 ## 4. Bootstrap
 
 One command stands up ArgoCD + Vault + External Secrets + the operators, seeds Vault from your secrets file,
