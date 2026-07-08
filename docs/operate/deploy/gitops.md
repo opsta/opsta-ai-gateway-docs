@@ -108,7 +108,7 @@ peRuntime:
 ```
 
 The runtime **container image is a private, licensed artifact** hosted on GitHub Container Registry
-(`ghcr.io/opsta/opsta-runtime`, internal visibility). Every cluster pulls it with an image-pull secret that
+(`ghcr.io/opsta/opsta-pe-agent`, internal visibility). Every cluster pulls it with an image-pull secret that
 External Secrets builds from your credentials, alongside the runtime's own LLM and GitHub-App credentials —
 add them to your git-ignored `secrets.yaml`:
 
