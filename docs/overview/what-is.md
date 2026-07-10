@@ -40,6 +40,8 @@ Opsta AI Gateway puts a single, governed control point in front of all of it.
   A/B test or canary a new model, ramping with no client changes ([rollouts](/admin/canary-rollouts)).
 - **Route automatically** — let clients send the model `auto` and have the gateway pick the right model
   from the prompt, so casual traffic avoids premium rates ([automated routing](/admin/auto-routing)).
+- **Compare models side by side** — send one prompt to several models at once and read their answers in
+  parallel columns to pick the best (or cheapest) for a task ([Arena](/user/compare-models)).
 - **Cut model spend** — route easy prompts to a cheap model and only the hard ones to a strong model, at a
   quality you set, with the savings measured before you enable it ([cost routing](/admin/cost-routing)).
 - **Shrink tool-heavy traffic** — deterministically compress verbose `tool_result` content before it reaches

@@ -25,6 +25,7 @@ const sidebar = {
     { text: "Connect a client", link: "/user/connect-a-client" },
     { text: "Manage API keys", link: "/user/api-keys" },
     { text: "Models & routing", link: "/user/models-and-routing" },
+    { text: "Compare models (Arena)", link: "/user/compare-models" },
     { text: "Use prompt templates", link: "/user/use-prompt-templates" },
     { text: "Use MCP servers", link: "/user/use-mcp-servers" },
     { text: "Platform engineering chat", link: "/user/platform-engineer" },

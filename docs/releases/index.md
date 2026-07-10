@@ -8,7 +8,26 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.28.0 — Platform-engineering chatbot _(latest)_
+## v1.29.0 — Compare models side by side (Arena) _(latest)_
+
+A new member surface: **Arena** — send one prompt to several models at once and compare their answers
+side by side, so you can pick the best or cheapest model for a task instead of guessing.
+
+- **One prompt, many models.** Choose two to four of your allowed models — one per column — type a
+  prompt, and **Send to all** fans it out to every model in parallel. Each model streams its answer
+  into its own column.
+- **Compare whole conversations, not just one turn.** Every follow-up goes to all columns at once, so
+  the models stay in lockstep and you can see how each handles a full thread.
+- **Same governance as any request.** Each column is a real request on your own key: budgets, limits,
+  and guardrails all apply per column, and usage is metered per model. If one column is blocked or out
+  of quota, the others still answer.
+- **Fixed a chat bug along the way.** The console's built-in chat proxy (used by Arena and the
+  Playground) was routing on the wrong host and could fail to reach the gateway; it now routes
+  correctly.
+
+See [Compare models (Arena)](/user/compare-models).
+
+## v1.28.0 — Platform-engineering chatbot
 
 A new member surface: **chat with an AI platform engineer to scaffold a new platform** — pick a
 project, describe what you want, and let the assistant do the repetitive setup work, with a
