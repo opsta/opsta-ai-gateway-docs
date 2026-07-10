@@ -46,6 +46,8 @@ Opsta AI Gateway puts a single, governed control point in front of all of it.
   quality you set, with the savings measured before you enable it ([cost routing](/admin/cost-routing)).
 - **Shrink tool-heavy traffic** — deterministically compress verbose `tool_result` content before it reaches
   the model, with realized savings and a dry-run token preview ([tool-result compression](/admin/compression)).
+- **See what you saved** — a live **realized-savings** figure (semantic cache + compression, priced) with the
+  **% off your would-be spend**, right on the FinOps dashboard ([FinOps](/admin/finops)).
 - **Govern AI agents** — give each autonomous agent a **trusted, first-class identity**
   ([AI Agents](/admin/agents)): a verifiable, revocable credential carried through every LLM and tool
   call, so spend, access, and audit attribute to the *agent*. Register and govern remote

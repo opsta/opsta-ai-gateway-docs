@@ -8,7 +8,23 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.29.0 — Compare models side by side (Arena) _(latest)_
+## v1.30.0 — See what you saved (realized savings) _(latest)_
+
+The FinOps dashboard now shows what the gateway **saved** you this month — a real number from your
+own traffic, not a marketing claim.
+
+- **Realized savings, priced.** A new section on **Usage → FinOps** totals the money the gateway
+  avoided: **saved by the semantic cache** (per model) and **saved by tool-result compression**
+  (estimated), priced with the same rates as your bill.
+- **The headline number.** "**Total saved this month**" with **≈X% off your would-be spend** — what
+  you'd have paid without these optimizations versus what you actually paid.
+- **Honest by construction.** Cache models with no price are flagged and excluded from the total
+  rather than silently counted; the compression figure is labelled an estimate. Cost routing's
+  savings stay a *projected* estimate on each project's Cost Routing tab, not summed here.
+
+See [FinOps → Realized savings](/admin/finops#realized-savings).
+
+## v1.29.0 — Compare models side by side (Arena)
 
 A new member surface: **Arena** — send one prompt to several models at once and compare their answers
 side by side, so you can pick the best or cheapest model for a task instead of guessing.

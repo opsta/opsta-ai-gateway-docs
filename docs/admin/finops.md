@@ -9,6 +9,34 @@ month's spend will land. Unlike cost-*visibility* tools, the gateway both **enfo
 **Org admins** (their own organization) and **platform admins** (any org), under **Usage → FinOps**.
 :::
 
+## Realized savings
+
+Alongside what you spent, the FinOps view shows what the gateway **saved** you this month — real
+money it avoided, priced with the same rates as your bill:
+
+- **Saved by semantic cache** — prompts answered from the [semantic cache](/admin/semantic-cache)
+  instead of re-billing a model, priced per model.
+- **Saved by compression (est.)** — verbose `tool_result` content trimmed by
+  [tool-result compression](/admin/compression) before it reached a model. Because compression
+  isn't tied to a single model, this is priced at a blended input rate and shown as an estimate.
+- **Total saved this month**, with **≈X% off your would-be spend** — what you'd have paid without
+  these optimizations versus what you actually paid.
+
+![Realized savings — cache + compression, priced, with the % off would-be spend](/images/finops-savings.png)
+
+::: tip Prove it, don't claim it
+This is a live figure from your own traffic, not a marketing number. Turn on
+[semantic caching](/admin/semantic-cache) and [compression](/admin/compression) to grow it, and use
+[cost routing](/admin/cost-routing) to estimate further savings from routing easy prompts to cheaper
+models.
+:::
+
+::: info Only realized savings are summed
+Cache models with no configured price are listed and excluded from the $ total (set a rate on
+[Pricing](/admin/pricing)). Cost routing is shown as a *projected* estimate on each project's Cost
+Routing tab — it isn't added to this realized total.
+:::
+
 ## Chargeback statement
 
 For a chosen month, the statement breaks spend down by **project → group → user → model**, priced
