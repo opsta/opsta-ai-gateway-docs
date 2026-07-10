@@ -30,7 +30,9 @@ scaffold demo
 ```
 
 The assistant streams its reply live: you'll see its reasoning appear token by token, along with
-small chips showing which tools it's using as it works (for example, writing a file).
+small chips showing which tools it's using as it works (for example, writing a file). If you want
+to stop a reply partway through, click **Cancel** — it appears in place of Send while the
+assistant is replying.
 
 ![Platform engineering chat](/images/pe-chatbot.png)
 
@@ -51,6 +53,14 @@ Nothing is opened on GitHub until you approve.
 Your conversation is saved as you go. If you reload the page or come back later, you'll see the
 same timeline — including an already-approved request and its resulting PR card — exactly as you
 left it. You won't be asked to approve the same request twice.
+
+## Switch between conversations
+
+The left rail lists your past conversations for the current project, most recent first. Click any
+one to switch to it — its full timeline (including any approved/rejected requests and PR cards)
+loads in place of what's currently showing. Click **New chat** to start a fresh conversation
+without losing the old one; it stays in the list and you can always click back into it later.
+Switching and New chat are disabled while the assistant is mid-reply.
 
 ## Connect GitHub
 
