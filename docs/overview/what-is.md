@@ -65,6 +65,10 @@ Opsta AI Gateway puts a single, governed control point in front of all of it.
 - **Back up & recover** — self-hosted [backup & disaster recovery](/operate/backup-and-dr): point-in-time
   PostgreSQL recovery plus Kubernetes-resource backups to an in-cluster object store, with a single-sign-on
   web console (gated to admin groups) to run and restore them — no external cloud dependency.
+- **Run the platform itself** — the self-hosted services the gateway depends on come with web consoles: an
+  [object-store Admin UI](/admin/object-store) (SeaweedFS — browse buckets and cluster topology) and a
+  [secrets backend](/admin/secrets-backend) on **OpenBao** (open-source, MPL-2.0) with a UI and Keycloak
+  single sign-on. No cloud object store, no proprietary secrets service.
 - **Built for many teams** — true [multi-tenancy](/overview/multi-tenancy): one platform serves many
   organizations, projects, groups, and users, each with isolated config, budgets, and dashboards.
 
