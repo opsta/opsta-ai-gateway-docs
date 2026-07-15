@@ -8,7 +8,26 @@ These notes describe capabilities in product terms. For upgrade mechanics see [U
 the full configuration surface see the [Configuration reference](/reference/configuration).
 :::
 
-## v1.30.0 — See what you saved (realized savings) _(latest)_
+## v1.31.0 — Manage your platform infrastructure from the browser _(latest)_
+
+Two self-hosted platform services the gateway already ran now have **web consoles**, and the secrets
+backend moved to a fully **open-source** engine — all still inside your cluster, no cloud dependency.
+
+- **Object-store Admin UI.** The in-cluster S3-compatible object store (SeaweedFS) that backups write to
+  has a web console at **`seaweedfs.<your-domain>`** — browse buckets and files, see cluster topology
+  (masters, volume servers, filers, S3), and manage object-store users and policies, without the CLI. It
+  has its own local admin sign-in so you can reach storage even if identity is down.
+- **Secrets backend on OpenBao, with SSO.** The platform's secrets manager is now **OpenBao** (MPL-2.0,
+  the open-source successor to Vault) with a web UI at **`vault.<your-domain>`** and **native Keycloak
+  single sign-on** — restricted to the `vault-admins` group. Secrets stay the single source of truth and
+  are synced to workloads automatically.
+- **Fully redistributable.** OpenBao is permissively licensed, so the whole platform ships and installs
+  air-gapped with no source-available/proprietary-license constraint.
+
+See [Object store](/admin/object-store) and [Secrets backend](/admin/secrets-backend).
+
+
+## v1.30.0 — See what you saved (realized savings)
 
 The FinOps dashboard now shows what the gateway **saved** you this month — a real number from your
 own traffic, not a marketing claim.

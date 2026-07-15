@@ -61,6 +61,8 @@ const sidebar = {
     { text: "Platform", collapsed: false, items: [
       { text: "SSO & IdP brokering", link: "/admin/sso-and-idp" },
       { text: "Observability", link: "/admin/observability" },
+      { text: "Object store", link: "/admin/object-store" },
+      { text: "Secrets backend", link: "/admin/secrets-backend" },
       { text: "Pricing", link: "/admin/pricing" },
       { text: "Audit log", link: "/admin/audit-log" },
     ]},
